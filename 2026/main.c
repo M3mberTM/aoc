@@ -9,12 +9,13 @@ struct ArrayDimensions{
 };
 
 void getSquares(FILE *file);
+void get_rotated_squares(FILE *file);
 
 int main()
 {
     FILE *file = NULL;
 
-    errno_t err = fopen_s(&file, "./inputs/aoc03.txt", "r");
+    errno_t err = fopen_s(&file, "./inputs/aoc03test.txt", "r");
 
     if (err != 0)
     {
@@ -22,7 +23,8 @@ int main()
         return 1;
     }
     
-    getSquares(file);
+    // getSquares(file);
+    get_rotated_squares(file);
     fclose(file);
     return 0;
 }
@@ -115,6 +117,88 @@ void getSquares(FILE *file) {
             }
         }
     }
+    // free up the memory from the array to avoid a memory leak
+    free(map);
+    printf("Total trees: %d", totalTrees);
+}
+
+
+struct Point {
+    int x;
+    int y;
+};
+
+struct Point get_point_from_1d_arr(int array_cols, int index) {
+    int row = index / array_cols;
+    int col = index % array_cols;
+    return (struct Point){.x = col, .y = row};
+}
+
+bool is_point_in_bounds(struct Point point, int rows, int cols) {
+    return point.x >= 0 && point.x < cols && point.y >= 0 && point.y < rows;
+}
+
+bool are_corners_trees(char *map, struct ArrayDimensions dimensions, struct Point corner1, struct Point corner2) {
+    if (!is_point_in_bounds(corner1, dimensions.rows, dimensions.cols)) {
+        return false;
+    }
+    if (!is_point_in_bounds(corner2, dimensions.rows, dimensions.cols)) {
+        return false;
+    }
+
+    if(map[corner1.y * dimensions.cols + corner1.x] != '#') {
+        return false;
+    }
+    if(map[corner2.y * dimensions.cols + corner2.x] != '#') {
+        return false;
+    }
+
+    return true;
+}
+
+void get_rotated_squares(FILE *file) {
+    
+    struct ArrayDimensions dimensions = get_arr_dimensions(file);
+    char *map = allocate_array_memory(dimensions.rows, dimensions.cols);
+    if (map == NULL) {
+        printf("Memory allocation error. Exiting app;");
+        return;
+    }
+    fill_array(file, map, dimensions.rows, dimensions.cols);
+    
+    int i, j;
+    int totalTrees = 0;
+
+
+    // vectors used. dx = x2 - x1. dy = y2 - y1. (-dy, dx)
+    
+    for (i = 0; i < dimensions.rows * dimensions.cols; i++) {
+        if (map[i] != '#') {
+            continue;
+        }
+        for (j = i + 1; j < dimensions.rows * dimensions.cols; j++) {
+            if (map[j] != '#') {
+                continue;
+            }
+            struct Point point1 = get_point_from_1d_arr(dimensions.cols, i);
+            struct Point point2 = get_point_from_1d_arr(dimensions.cols, j);
+            int dx = point2.x - point1.x;
+            int dy = point2.y - point1.y;
+            // rotation into one direction
+            struct Point point3 = {.x = point1.x - dy, .y = point1.y + dx};
+            struct Point point4 = {.x = point2.x - dy, .y = point2.y + dx};
+            // rotation into the other direction
+            struct Point point5 = {.x = point1.x + dy, .y = point1.y - dx};
+            struct Point point6 = {.x = point2.x + dy, .y = point2.y - dx};
+
+            if (are_corners_trees(map, dimensions, point3, point4)) {
+                totalTrees++; 
+            }
+            if (are_corners_trees(map, dimensions, point5, point6)) {
+                totalTrees++; 
+            }
+        }    
+    }    
     // free up the memory from the array to avoid a memory leak
     free(map);
     printf("Total trees: %d", totalTrees);
